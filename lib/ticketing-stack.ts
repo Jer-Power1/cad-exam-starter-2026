@@ -54,6 +54,10 @@ export class TicketingStack extends cdk.Stack {
       displayName: "Ticketing topic",
     });
 
+    const failedEventsQueue = new sqs.Queue(this, "FailedEventsQ", {
+      visibilityTimeout: cdk.Duration.seconds(90),
+    });
+
     const ordersQueue = new sqs.Queue(this, "OrdersQ", {
       receiveMessageWaitTime: cdk.Duration.seconds(10),
     });
@@ -66,6 +70,7 @@ export class TicketingStack extends cdk.Stack {
       timeout: cdk.Duration.seconds(15),
       memorySize: 128,
       retryAttempts: 0,
+      onFailure: new destinations.SqsDestination(failedEventsQueue),
       environment: {
         TABLE_NAME: eventsTable.tableName,
         REGION: "eu-west-1",
@@ -102,6 +107,8 @@ export class TicketingStack extends cdk.Stack {
         REGION: "eu-west-1",
       },
     });
+
+    lambdaB.addEventSource(new events.SqsEventSource(failedEventsQueue));
 
     // Subscriptions
 
