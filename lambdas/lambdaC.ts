@@ -1,4 +1,5 @@
 import { SQSBatchItemFailure, SQSHandler } from "aws-lambda";
+import { ConditionalCheckFailedException } from "@aws-sdk/client-dynamodb";
 import { PutCommand } from "@aws-sdk/lib-dynamodb";
 import { Order } from "../shared/types";
 import { createDDbDocClient } from "../shared/db";
@@ -16,8 +17,13 @@ export const handler: SQSHandler = async (event) => {
       await ddbDocClient.send(new PutCommand({
         TableName: process.env.TABLE_NAME,
         Item: { ...order, timeStamp: new Date().toString() },
+        ConditionExpression: "attribute_not_exists(orderId)",
       }));
     } catch (error) {
+      if (error instanceof ConditionalCheckFailedException) {
+        continue;
+      }
+
       console.error("Failed to process order", record.messageId, error);
       batchItemFailures.push({ itemIdentifier: record.messageId });
     }

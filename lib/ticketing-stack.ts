@@ -30,6 +30,7 @@ export class TicketingStack extends cdk.Stack {
       partitionKey: { name: "orderId", type: dynamodb.AttributeType.NUMBER },
       removalPolicy: cdk.RemovalPolicy.DESTROY,
       tableName: "Orders",
+      stream: dynamodb.StreamViewType.NEW_IMAGE,
     });
 
     new custom.AwsCustomResource(this, "eventsddbInitData", {
@@ -106,6 +107,8 @@ export class TicketingStack extends cdk.Stack {
       timeout: cdk.Duration.seconds(15),
       memorySize: 128,
       environment: {
+        EVENTS_TABLE_NAME: eventsTable.tableName,
+        ORDERS_TABLE_NAME: ordersTable.tableName,
         REGION: "eu-west-1",
       },
     });
@@ -139,10 +142,18 @@ export class TicketingStack extends cdk.Stack {
       reportBatchItemFailures: true,
     }));
 
+    lambdaD.addEventSource(new events.DynamoEventSource(ordersTable, {
+      startingPosition: lambda.StartingPosition.TRIM_HORIZON,
+      filters: [lambda.FilterCriteria.filter({ eventName: ["INSERT"] })],
+      reportBatchItemFailures: true,
+    }));
+
     // Permissions
 
     eventsTable.grantReadWriteData(lambdaA);
     ordersTable.grantWriteData(lambdaC);
+    eventsTable.grantWriteData(lambdaD);
+    ordersTable.grantWriteData(lambdaD);
 
     // Output
 
